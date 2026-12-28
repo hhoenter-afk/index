@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10단계 음식 이름 맞추기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #f8fafc;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-game {
+      font-family: 'Jua', sans-serif;
+    }
+    @keyframes pop {
+      0% { transform: scale(0.85); }
+      60% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-4px); }
+    }
+    .animate-pop {
+      animation: pop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    .animate-shake {
+      animation: shake 0.3s ease-in-out;
+    }
+    /* 타자 입력창 포커스 스타일 */
+    .char-input:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25);
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-5 text-slate-800">
+
+  <!-- 메인 컨테이너 -->
+  <div class="w-full max-w-xl bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden flex flex-col">
+    
+    <!-- 상단 헤더: 카테고리 & 단계 선택 -->
+    <header class="bg-slate-900 text-white px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- 카테고리 탭 -->
+      <div class="flex bg-slate-800 p-1 rounded-2xl gap-1" id="category-tabs">
+        <button data-cat="fruit" class="cat-btn px-3.5 py-1.5 rounded-xl text-sm font-bold transition-all bg-rose-500 text-white shadow">과일</button>
+        <button data-cat="veg" class="cat-btn px-3.5 py-1.5 rounded-xl text-sm font-bold transition-all text-slate-300 hover:text-white">채소</button>
+        <button data-cat="snack" class="cat-btn px-3.5 py-1.5 rounded-xl text-sm font-bold transition-all text-slate-300 hover:text-white">간식</button>
+      </div>
+
+      <!-- 단계 선택 드롭다운 & 진행도 -->
+      <div class="flex items-center gap-2">
+        <select id="stage-select" aria-label="단계 선택" class="bg-slate-800 text-white text-sm font-bold px-3 py-2 rounded-xl border border-slate-700 focus:outline-none focus:border-amber-400 cursor-pointer">
+          <option value="1">1단계 (보고 카드넣기)</option>
+          <option value="2">2단계 (카드 1개 채우기)</option>
+          <option value="3">3단계 (카드 2개 채우기)</option>
+          <option value="4">4단계 (카드 3개 채우기)</option>
+          <option value="5">5단계 (카드 모두 채우기)</option>
+          <option value="6">6단계 (보고 타자 1글자)</option>
+          <option value="7">7단계 (보고 타자 2글자)</option>
+          <option value="8">8단계 (보고 타자 3글자)</option>
+          <option value="9">9단계 (보고 타자 4글자+)</option>
+          <option value="10">10단계 (안보고 타자)</option>
+        </select>
+        <span id="progress-badge" class="bg-amber-400 text-slate-900 font-game text-sm px-3 py-1.5 rounded-xl font-bold shadow-sm">
+          1 / 10
+        </span>
+      </div>
+    </header>
+
+    <!-- 진행 바 -->
+    <div class="w-full h-1.5 bg-slate-100">
+      <div id="progress-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 10%;"></div>
+    </div>
+
+    <!-- 게임 본문 영역 -->
+    <main id="game-area" class="p-5 sm:p-7 flex flex-col items-center justify-between flex-1 min-h-[460px]">
+      
+      <!-- 이미지 카드 & 음성 버튼 -->
+      <div class="relative w-full max-w-[260px] aspect-square rounded-3xl overflow-hidden bg-slate-50 border-2 border-slate-100 shadow-inner flex items-center justify-center group">
+        <div id="media-container" class="w-full h-full flex items-center justify-center">
+          <!-- 사진 이미지 또는 SVG 일러스트가 동적으로 렌더링됨 -->
+        </div>
+        
+        <!-- 다시 듣기 스피커 버튼 -->
+        <button id="speak-btn" title="단어 듣기" class="absolute bottom-3 right-3 w-11 h-11 rounded-2xl bg-white/95 hover:bg-amber-400 text-slate-800 shadow-md border border-slate-200 flex items-center justify-center transition-transform active:scale-90">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 6~9단계 힌트 단어 표시 영역 -->
+      <div id="hint-area" class="h-9 mt-3 flex items-center justify-center">
+        <span id="hint-word" class="hidden px-4 py-1 rounded-full bg-blue-50 text-blue-700 font-game text-2xl tracking-widest border border-blue-200"></span>
+      </div>
+
+      <!-- 글자 네모칸 영역 -->
+      <div id="slots-container" class="my-4 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+        <!-- 단어 글자 수에 맞는 네모칸 생성 -->
+      </div>
+
+      <!-- 하단 인터랙션 영역 (1~5단계: 글자 카드 / 6~10단계: 확인 버튼) -->
+      <div id="interaction-area" class="w-full mt-2 flex flex-col items-center justify-center min-h-[84px]">
+        <!-- 글자 카드 목록 또는 타자 확인 버튼 -->
+      </div>
+
+    </main>
+
+    <!-- 단계 완료 결과 화면 (기본 숨김) -->
+    <section id="complete-area" class="hidden p-8 flex-col items-center justify-center text-center min-h-[460px]">
+      <div class="w-24 h-24 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center mb-4 animate-pop">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-14 h-14" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        </svg>
+      </div>
+      <h2 id="complete-title" class="font-game text-3xl text-slate-800 mb-6">1단계 완료!</h2>
+      <div class="flex flex-wrap gap-3 justify-center">
+        <button id="retry-stage-btn" class="px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-base transition-all active:scale-95">
+          다시 하기
+        </button>
+        <button id="next-stage-btn" class="px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-base shadow-lg shadow-emerald-200 transition-all active:scale-95">
+          다음 단계로 →
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 정답 축하 오버레이 (짧은 피드백) -->
+  <div id="success-toast" class="pointer-events-none fixed inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 z-50">
+    <div class="bg-emerald-500 text-white font-game text-3xl sm:text-4xl px-8 py-4 rounded-3xl shadow-2xl border-4 border-white transform scale-95 transition-transform" id="success-toast-box">
+      정답!
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 1. 데이터 정의: 카테고리별 10개 단어 (총 30개)
+     * - 고구마, 토마토는 'svg' 타입으로 깔끔한 일러스트 제공
+     * - 나머지 28개 단어는 해당 음식에 정확히 매칭되는 고화질 사진 이미지 URL(Wikimedia Commons / Unsplash 검증 URL) 및 로드 실패 시 대체 처리 포함
+     */
+    const SVG_ILLUSTRATIONS = {
+      // 토마토 그림 (일러스트)
+      '토마토': `
+        <svg viewBox="0 0 200 200" class="w-4/5 h-4/5 drop-shadow-md">
+          <defs>
+            <radialGradient id="tomatoGrad" cx="35%" cy="30%" r="65%">
+              <stop offset="0%" stop-color="#ff6b6b"/>
+              <stop offset="60%" stop-color="#ee2c2c"/>
+              <stop offset="100%" stop-color="#b91c1c"/>
+            </radialGradient>
+          </defs>
+          <!-- 그림자 -->
+          <ellipse cx="100" cy="172" rx="58" ry="12" fill="#e2e8f0"/>
+          <!-- 토마토 몸통 -->
+          <path d="M100,48 C55,45 28,75 30,115 C32,152 65,170 100,168 C135,170 168,152 170,115 C172,75 145,45 100,48 Z" fill="url(#tomatoGrad)"/>
+          <!-- 광택 -->
+          <ellipse cx="66" cy="82" rx="14" ry="8" transform="rotate(-28 66 82)" fill="#ffffff" opacity="0.45"/>
+          <circle cx="54" cy="100" r="4" fill="#ffffff" opacity="0.4"/>
+          <!-- 꼭지 (초록색 잎) -->
+          <path d="M100,52 C92,35 72,32 58,42 C72,46 84,50 92,58 C78,60 66,68 62,78 C76,72 89,67 100,64 C111,67 124,72 138,78 C134,68 122,60 108,58 C116,50 128,46 142,42 C128,32 108,35 100,52 Z" fill="#16a34a"/>
+          <path d="M97,50 L96,28 C96,25 104,25 104,28 L103,50 Z" fill="#15803d"/>
+        </svg>
+      `,
+      // 고구마 그림 (일러스트)
+      '고구마': `
+        <svg viewBox="0 0 200 200" class="w-4/5 h-4/5 drop-shadow-md">
+          <defs>
+            <linearGradient id="sweetPotatoSkin" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#9d174d"/>
+              <stop offset="50%" stop-color="#701a75"/>
+              <stop offset="100%" stop-color="#4c0519"/>
+            </linearGradient>
+            <linearGradient id="sweetPotatoFlesh" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fde047"/>
+              <stop offset="100%" stop-color="#f59e0b"/>
+            </linearGradient>
+          </defs>
+          <!-- 바닥 그림자 -->
+          <ellipse cx="102" cy="168" rx="68" ry="12" fill="#e2e8f0"/>
+          <!-- 통 고구마 (뒤쪽) -->
+          <path d="M32,126 C22,122 24,104 42,90 C68,68 112,52 146,56 C164,58 176,68 172,78 C168,88 152,108 124,124 C92,142 52,138 32,126 Z" fill="url(#sweetPotatoSkin)"/>
+          <!-- 수염뿌리 디테일 -->
+          <path d="M68,86 Q74,89 78,87 M114,72 Q122,75 126,73 M96,112 Q104,114 109,111" stroke="#fbcfe8" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.45"/>
+          <!-- 반 자른 고구마 단면 (앞쪽) -->
+          <g transform="translate(18, 22)">
+            <ellipse cx="104" cy="116" rx="46" ry="27" transform="rotate(-14 104 116)" fill="#831843"/>
+            <ellipse cx="103" cy="113" rx="42" ry="23" transform="rotate(-14 103 113)" fill="url(#sweetPotatoFlesh)"/>
+            <ellipse cx="95" cy="108" rx="22" ry="9" transform="rotate(-14 95 108)" fill="#fef9c3" opacity="0.5"/>
+          </g>
+        </svg>
+      `
+    };
+
+    const FOOD_DATA = {
+      fruit: [
+        { word: '딸기', type: 'photo', img: 'https://images.unsplash.com/photo-1464965911861-746a04b4bca6?auto=format&fit=crop&w=600&q=80', emoji: '🍓' },
+        { word: '수박', type: 'photo', img: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=600&q=80', emoji: '🍉' },
+        { word: '파인애플', type: 'photo', img: 'https://images.unsplash.com/photo-1550258987-190a2d41a8ba?auto=format&fit=crop&w=600&q=80', emoji: '🍍' },
+        { word: '복숭아', type: 'photo', img: 'https://images.unsplash.com/photo-1595124245030-41448b199d6d?auto=format&fit=crop&w=600&q=80', emoji: '🍑' },
+        { word: '바나나', type: 'photo', img: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=600&q=80', emoji: '🍌' },
+        { word: '망고', type: 'photo', img: 'https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&w=600&q=80', emoji: '🥭' },
+        { word: '블루베리', type: 'photo', img: 'https://images.unsplash.com/photo-1498557850523-fd3d118b962e?auto=format&fit=crop&w=600&q=80', emoji: '🫐' },
+        { word: '오렌지', type: 'photo', img: 'https://images.unsplash.com/photo-1547514701-42782101795e?auto=format&fit=crop&w=600&q=80', emoji: '🍊' },
+        { word: '사과', type: 'photo', img: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&w=600&q=80', emoji: '🍎' },
+        { word: '포도', type: 'photo', img: 'https://images.unsplash.com/photo-1537640538966-79f369143f8f?auto=format&fit=crop&w=600&q=80', emoji: '🍇' }
+      ],
+      veg: [
+        { word: '감자', type: 'photo', img: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=600&q=80', emoji: '🥔' },
+        { word: '브로콜리', type: 'photo', img: 'https://images.unsplash.com/photo-1459411621453-7b03977f4bfc?auto=format&fit=crop&w=600&q=80', emoji: '🥦' },
+        { word: '파프리카', type: 'photo', img: 'https://images.unsplash.com/photo-1563565375-f3fdfdbefa83?auto=format&fit=crop&w=600&q=80', emoji: '🫑' },
+        { word: '당근', type: 'photo', img: 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=600&q=80', emoji: '🥕' },
+        { word: '오이', type: 'photo', img: 'https://images.unsplash.com/photo-1449300079323-02e209d9d3a6?auto=format&fit=crop&w=600&q=80', emoji: '🥒' },
+        { word: '양배추', type: 'photo', img: 'https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?auto=format&fit=crop&w=600&q=80', emoji: '🥬' },
+        { word: '마늘', type: 'photo', img: 'https://images.unsplash.com/photo-1540148426945-6cf22a6b2383?auto=format&fit=crop&w=600&q=80', emoji: '🧄' },
+        { word: '시금치', type: 'photo', img: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?auto=format&fit=crop&w=600&q=80', emoji: '🌿' },
+        { word: '토마토', type: 'svg', emoji: '🍅' },
+        { word: '고구마', type: 'svg', emoji: '🍠' }
+      ],
+      snack: [
+        { word: '햄버거', type: 'photo', img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80', emoji: '🍔' },
+        { word: '콜라', type: 'photo', img: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=600&q=80', emoji: '🥤' },
+        { word: '피자', type: 'photo', img: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=600&q=80', emoji: '🍕' },
+        { word: '떡볶이', type: 'photo', img: 'https://images.unsplash.com/photo-1635363638580-c2809d049eee?auto=format&fit=crop&w=600&q=80', emoji: '🌶️' },
+        { word: '아이스크림', type: 'photo', img: 'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=600&q=80', emoji: '🍦' },
+        { word: '사탕', type: 'photo', img: 'https://images.unsplash.com/photo-1575224300306-1b8da36134ec?auto=format&fit=crop&w=600&q=80', emoji: '🍬' },
+        { word: '초콜릿', type: 'photo', img: 'https://images.unsplash.com/photo-1511381939415-e44015466834?auto=format&fit=crop&w=600&q=80', emoji: '🍫' },
+        { word: '케이크', type: 'photo', img: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=600&q=80', emoji: '🎂' },
+        { word: '라면', type: 'photo', img: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=600&q=80', emoji: '🍜' },
+        { word: '젤리', type: 'photo', img: 'https://images.unsplash.com/photo-1582058091505-f87a2e55a40f?auto=format&fit=crop&w=600&q=80', emoji: '🧸' }
+      ]
+    };
+
+    // 방해 글자 풀 (2~5단계 글자 카드용)
+    const DISTRACTOR_CHARS = [
+      '가','나','다','라','마','바','사','아','자','차','카','타','파','하',
+      '고','노','도','로','모','보','소','오','조','초','코','토','포','호',
+      '구','누','두','루','무','부','수','우','주','추','쿠','투','푸','후',
+      '기','니','디','리','미','비','시','이','지','치','키','티','피','히',
+      '빵','떡','꿀','맛','물','밥','국','면','콩','밤','배','귤','감','무'
+    ];
+
+    /**
+     * 2. 게임 상태 관리
+     */
+    const state = {
+      category: 'fruit',
+      stage: 1,
+      queue: [],          // 중복 없이 섞인 10개 문제 배열
+      currentIndex: 0,    // 현재 문제 인덱스 (0~9)
+      slots: [],          // [{ char: '딸', isBlank: true, filled: '', guide: true, cardId: null }]
+      cards: [],          // [{ id: 0, char: '딸', used: false }]
+      isSolved: false,
+      isComposing: false  // 한글 IME 조합 상태 체크
+    };
+
+    // DOM 요소 참조
+    const elCategoryBtns = document.querySelectorAll('.cat-btn');
+    const elStageSelect = document.getElementById('stage-select');
+    const elProgressBadge = document.getElementById('progress-badge');
+    const elProgressBar = document.getElementById('progress-bar');
+    const elGameArea = document.getElementById('game-area');
+    const elCompleteArea = document.getElementById('complete-area');
+    const elMediaContainer = document.getElementById('media-container');
+    const elSpeakBtn = document.getElementById('speak-btn');
+    const elHintWord = document.getElementById('hint-word');
+    const elSlotsContainer = document.getElementById('slots-container');
+    const elInteractionArea = document.getElementById('interaction-area');
+    const elSuccessToast = document.getElementById('success-toast');
+    const elSuccessToastBox = document.getElementById('success-toast-box');
+
+    /**
+     * 3. 유틸리티 함수
+     */
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // 한국어 음성 출력 (Web Speech API)
+    function speakWord(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ko-KR';
+        utter.rate = 0.92;
+        utter.pitch = 1.05;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        console.warn('음성 출력 지원 불가:', e);
+      }
+    }
+
+    // 짧은 축하 토스트 표시
+    function showToast(text) {
+      elSuccessToastBox.textContent = text;
+      elSuccessToast.classList.remove('opacity-0');
+      elSuccessToastBox.classList.remove('scale-95');
+      elSuccessToastBox.classList.add('scale-100');
+      setTimeout(() => {
+        elSuccessToast.classList.add('opacity-0');
+        elSuccessToastBox.classList.remove('scale-100');
+        elSuccessToastBox.classList.add('scale-95');
+      }, 900);
+    }
+
+    /**
+     * 4. 게임 초기화 및 문제 출제 로직
+     */
+    function startStage(category, stage) {
+      state.category = category;
+      state.stage = Number(stage);
+      state.queue = shuffle(FOOD_DATA[category]); // 10개 단어 중복 없이 무작위 셔플
+      state.currentIndex = 0;
+      state.isSolved = false;
+
+      // UI 탭/셀렉트 동기화
+      elCategoryBtns.forEach(btn => {
+        if (btn.dataset.cat === category) {
+          btn.className = 'cat-btn px-3.5 py-1.5 rounded-xl text-sm font-bold transition-all bg-rose-500 text-white shadow';
+        } else {
+          btn.className = 'cat-btn px-3.5 py-1.5 rounded-xl text-sm font-bold transition-all text-slate-300 hover:text-white';
+        }
+      });
+      elStageSelect.value = String(state.stage);
+
+      elCompleteArea.classList.add('hidden');
+      elCompleteArea.classList.remove('flex');
+      elGameArea.classList.remove('hidden');
+      elGameArea.classList.add('flex');
+
+      loadQuestion();
+    }
+
+    function loadQuestion() {
+      state.isSolved = false;
+      const item = state.queue[state.currentIndex];
+      const chars = Array.from(item.word);
+      const len = chars.length;
+
+      // 상단 진행도 업데이트
+      elProgressBadge.textContent = `${state.currentIndex + 1} / ${state.queue.length}`;
+      elProgressBar.style.width = `${((state.currentIndex + 1) / state.queue.length) * 100}%`;
+
+      // 이미지 또는 일러스트 렌더링
+      renderMedia(item);
+
+      // 단계별 빈칸 인덱스 결정
+      const stage = state.stage;
+      let blankIndices = [];
+
+      if (stage === 1 || stage === 5 || stage === 10) {
+        // 1단계(보고 카드넣기), 5단계(모두 카드로 채우기), 10단계(안보고 모두 타자) -> 모든 글자 칸 채우기
+        blankIndices = chars.map((_, idx) => idx);
+      } else if (stage === 2 || stage === 6) {
+        // 1글자 비우기
+        blankIndices = shuffle(chars.map((_, i) => i)).slice(0, Math.min(1, len));
+      } else if (stage === 3 || stage === 7) {
+        // 2글자 비우기 (2글자 단어면 2글자 모두)
+        blankIndices = shuffle(chars.map((_, i) => i)).slice(0, Math.min(2, len));
+      } else if (stage === 4 || stage === 8) {
+        // 3글자 비우기 (3글자 이하 단어면 모두)
+        blankIndices = shuffle(chars.map((_, i) => i)).slice(0, Math.min(3, len));
+      } else if (stage === 9) {
+        // 4글자 이상 비우기 (4글자 이하 단어면 모두, 5글자 이상이면 4글자 이상)
+        const targetCount = len <= 4 ? len : Math.max(4, len - 1);
+        blankIndices = shuffle(chars.map((_, i) => i)).slice(0, targetCount);
+      }
+
+      const blankSet = new Set(blankIndices);
+
+      // 슬롯 데이터 구성
+      state.slots = chars.map((ch, idx) => {
+        const isBlank = blankSet.has(idx);
+        return {
+          index: idx,
+          char: ch,
+          isBlank: isBlank,
+          filled: isBlank ? '' : ch,
+          showGuide: stage === 1, // 1단계는 네모칸 안에 연하게 글자 표시
+          cardId: null
+        };
+      });
+
+      // 힌트 단어 표시 여부 (6~9단계: 글자 보고 타자 치기)
+      if (stage >= 6 && stage <= 9) {
+        elHintWord.textContent = item.word;
+        elHintWord.classList.remove('hidden');
+      } else {
+        elHintWord.classList.add('hidden');
+      }
+
+      // 1~5단계: 글자 카드 생성
+      if (stage <= 5) {
+        const neededChars = state.slots.filter(s => s.isBlank).map(s => s.char);
+        const cardChars = [...neededChars];
+
+        // 2~4단계는 선택의 재미를 위해 방해 글자 카드 추가 (총 4~5장 되도록)
+        if (stage >= 2 && stage <= 4) {
+          const distractorCount = Math.max(2, 5 - cardChars.length);
+          const filteredPool = DISTRACTOR_CHARS.filter(c => !chars.includes(c));
+          const extra = shuffle(filteredPool).slice(0, distractorCount);
+          cardChars.push(...extra);
+        }
+
+        state.cards = shuffle(cardChars).map((ch, idx) => ({
+          id: idx,
+          char: ch,
+          used: false
+        }));
+      } else {
+        state.cards = [];
+      }
+
+      renderSlots();
+      renderInteraction();
+    }
+
+    function renderMedia(item) {
+      elMediaContainer.innerHTML = '';
+      if (item.type === 'svg' && SVG_ILLUSTRATIONS[item.word]) {
+        elMediaContainer.innerHTML = SVG_ILLUSTRATIONS[item.word];
+      } else {
+        const img = document.createElement('img');
+        img.src = item.img;
+        img.alt = item.word;
+        img.className = 'w-full h-full object-cover transition-transform duration-300 group-hover:scale-105';
+        img.onerror = () => {
+          // 사진 로드 실패 시 깔끔한 대체 그래픽 표시
+          elMediaContainer.innerHTML = `
+            <div class="flex flex-col items-center justify-center w-full h-full bg-amber-50 text-7xl">
+              <span>${item.emoji || '🍽️'}</span>
+            </div>
+          `;
+        };
+        elMediaContainer.appendChild(img);
+      }
+    }
+
+    /**
+     * 5. 네모칸(슬롯) 및 하단 카드/타자 UI 렌더링
+     */
+    function renderSlots() {
+      elSlotsContainer.innerHTML = '';
+      const isCardMode = state.stage <= 5;
+
+      state.slots.forEach((slot, idx) => {
+        if (isCardMode) {
+          // 1~5단계: 클릭 가능한 네모칸
+          const box = document.createElement('button');
+          box.type = 'button';
+          box.dataset.slotIndex = idx;
+
+          if (!slot.isBlank) {
+            // 이미 채워져 있는 고정 글자 칸
+            box.className = 'w-14 h-16 sm:w-16 sm:h-20 rounded-2xl bg-slate-100 border-2 border-slate-200 flex items-center justify-center font-game text-3xl sm:text-4xl text-slate-700 cursor-default';
+            box.textContent = slot.char;
+          } else if (slot.filled) {
+            // 사용자가 카드로 채운 칸 (클릭 시 취소 가능)
+            box.className = `w-14 h-16 sm:w-16 sm:h-20 rounded-2xl border-2 flex items-center justify-center font-game text-3xl sm:text-4xl shadow-sm transition-all animate-pop ${
+              state.isSolved
+                ? 'bg-emerald-500 border-emerald-600 text-white'
+                : 'bg-amber-50 border-amber-400 text-slate-900 hover:bg-amber-100 cursor-pointer'
+            }`;
+            box.textContent = slot.filled;
+            box.addEventListener('click', () => handleSlotRemove(idx));
+          } else {
+            // 비어 있는 칸 (1단계면 연한 글자 가이드 표시)
+            box.className = 'w-14 h-16 sm:w-16 sm:h-20 rounded-2xl bg-white border-2 border-dashed border-slate-300 flex items-center justify-center font-game text-3xl sm:text-4xl text-slate-300 transition-all';
+            box.textContent = slot.showGuide ? slot.char : '';
+          }
+
+          elSlotsContainer.appendChild(box);
+        } else {
+          // 6~10단계: 직접 타자 입력 칸
+          if (!slot.isBlank) {
+            const fixedBox = document.createElement('div');
+            fixedBox.className = 'w-14 h-16 sm:w-16 sm:h-20 rounded-2xl bg-slate-100 border-2 border-slate-200 flex items-center justify-center font-game text-3xl sm:text-4xl text-slate-700';
+            fixedBox.textContent = slot.char;
+            elSlotsContainer.appendChild(fixedBox);
+          } else {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 2; // 한글 조합 중 2자 허용 후 정제
+            input.autocomplete = 'off';
+            input.autocorrect = 'off';
+            input.spellcheck = false;
+            input.dataset.slotIndex = idx;
+            input.value = slot.filled;
+            input.disabled = state.isSolved;
+            input.className = `char-input w-14 h-16 sm:w-16 sm:h-20 rounded-2xl border-2 text-center font-game text-3xl sm:text-4xl transition-all ${
+              state.isSolved
+                ? 'bg-emerald-500 border-emerald-600 text-white'
+                : 'bg-white border-blue-300 text-slate-900 shadow-sm'
+            }`;
+
+            // 한글 IME 조합 이벤트 처리
+            input.addEventListener('compositionstart', () => {
+              state.isComposing = true;
+            });
+            input.addEventListener('compositionend', (e) => {
+              state.isComposing = false;
+              handleTypingInput(idx, e.target, true);
+            });
+            input.addEventListener('input', (e) => {
+              if (!state.isComposing) {
+                handleTypingInput(idx, e.target, false);
+              }
+            });
+            input.addEventListener('keydown', (e) => {
+              if (e.key === 'Backspace' && !e.target.value) {
+                focusPrevInput(idx);
+              } else if (e.key === 'Enter') {
+                checkTypingAnswer(true);
+              }
+            });
+
+            elSlotsContainer.appendChild(input);
+          }
+        }
+      });
+
+      // 타자 모드일 때 첫 번째 빈 입력칸에 자동 포커스
+      if (!isCardMode && !state.isSolved) {
+        const firstEmpty = elSlotsContainer.querySelector('input:not([disabled])');
+        if (firstEmpty) {
+          setTimeout(() => firstEmpty.focus(), 50);
+        }
+      }
+    }
+
+    function renderInteraction() {
+      elInteractionArea.innerHTML = '';
+
+      if (state.stage <= 5) {
+        // 1~5단계: 글자 카드 버튼 목록
+        const cardWrap = document.createElement('div');
+        cardWrap.className = 'flex flex-wrap items-center justify-center gap-3';
+
+        state.cards.forEach(card => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = card.char;
+          btn.disabled = card.used || state.isSolved;
+
+          if (card.used) {
+            btn.className = 'w-14 h-16 sm:w-16 sm:h-20 rounded-2xl bg-slate-100 border-2 border-slate-200 font-game text-3xl text-slate-300 opacity-40 cursor-default';
+          } else {
+            btn.className = 'w-14 h-16 sm:w-16 sm:h-20 rounded-2xl bg-white hover:bg-blue-50 active:scale-95 border-2 border-slate-200 hover:border-blue-400 shadow-md font-game text-3xl sm:text-4xl text-slate-800 transition-all cursor-pointer';
+            btn.addEventListener('click', () => handleCardClick(card.id));
+          }
+
+          cardWrap.appendChild(btn);
+        });
+
+        elInteractionArea.appendChild(cardWrap);
+      } else {
+        // 6~10단계: 정답 확인 버튼
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.id = 'typing-submit-btn';
+        checkBtn.textContent = '확인';
+        checkBtn.disabled = state.isSolved;
+        checkBtn.className = 'px-10 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-lg shadow-lg shadow-blue-200 transition-all cursor-pointer';
+        checkBtn.addEventListener('click', () => checkTypingAnswer(true));
+        elInteractionArea.appendChild(checkBtn);
+      }
+    }
+
+    /**
+     * 6. 1~5단계 카드 선택 및 정답 판정 로직
+     */
+    function handleCardClick(cardId) {
+      if (state.isSolved) return;
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card || card.used) return;
+
+      // 가장 앞쪽의 비어 있는 슬롯 찾기
+      const emptySlot = state.slots.find(s => s.isBlank && !s.filled);
+      if (!emptySlot) return;
+
+      emptySlot.filled = card.char;
+      emptySlot.cardId = card.id;
+      card.used = true;
+
+      renderSlots();
+      renderInteraction();
+
+      // 모든 빈칸이 채워졌는지 확인
+      const allFilled = state.slots.every(s => !s.isBlank || s.filled !== '');
+      if (allFilled) {
+        const isCorrect = state.slots.every(s => s.filled === s.char);
+        if (isCorrect) {
+          handleCorrectAnswer();
+        } else {
+          // 오답 시 흔들림 애니메이션 후 채운 카드 자동 초기화
+          elSlotsContainer.classList.add('animate-shake');
+          setTimeout(() => {
+            elSlotsContainer.classList.remove('animate-shake');
+            state.slots.forEach(s => {
+              if (s.isBlank) {
+                s.filled = '';
+                s.cardId = null;
+              }
+            });
+            state.cards.forEach(c => (c.used = false));
+            renderSlots();
+            renderInteraction();
+          }, 450);
+        }
+      }
+    }
+
+    function handleSlotRemove(slotIndex) {
+      if (state.isSolved) return;
+      const slot = state.slots[slotIndex];
+      if (!slot || !slot.isBlank || !slot.filled) return;
+
+      const card = state.cards.find(c => c.id === slot.cardId);
+      if (card) card.used = false;
+
+      slot.filled = '';
+      slot.cardId = null;
+
+      renderSlots();
+      renderInteraction();
+    }
+
+    /**
+     * 7. 6~10단계 타자 입력 및 정답 판정 로직
+     */
+    function handleTypingInput(slotIndex, inputEl, fromCompositionEnd) {
+      if (state.isSolved) return;
+      let val = inputEl.value.trim();
+
+      // 완성된 한글 1음절이 입력되었을 때 처리
+      if (val.length > 1) {
+        val = val.slice(-1);
+        inputEl.value = val;
+      }
+
+      state.slots[slotIndex].filled = val;
+
+      // 완성형 한글 음절(가~힣)이 확정되면 다음 빈칸으로 포커스 이동
+      const isCompleteHangul = /^[가-힣]$/.test(val);
+      if (isCompleteHangul && (fromCompositionEnd || val.length === 1)) {
+        const moved = focusNextInput(slotIndex);
+        // 마지막 칸까지 모두 완성형 한글로 채워졌다면 자동 정답 체크
+        if (!moved) {
+          checkTypingAnswer(false);
+        }
+      }
+    }
+
+    function focusNextInput(currentSlotIdx) {
+      const inputs = Array.from(elSlotsContainer.querySelectorAll('input'));
+      const currentPos = inputs.findIndex(inp => Number(inp.dataset.slotIndex) === currentSlotIdx);
+      if (currentPos >= 0 && currentPos < inputs.length - 1) {
+        inputs[currentPos + 1].focus();
+        return true;
+      }
+      return false;
+    }
+
+    function focusPrevInput(currentSlotIdx) {
+      const inputs = Array.from(elSlotsContainer.querySelectorAll('input'));
+      const currentPos = inputs.findIndex(inp => Number(inp.dataset.slotIndex) === currentSlotIdx);
+      if (currentPos > 0) {
+        inputs[currentPos - 1].focus();
+      }
+    }
+
+    function checkTypingAnswer(isManualSubmit) {
+      if (state.isSolved) return;
+
+      // 현재 입력창의 최신 값 동기화
+      const inputs = elSlotsContainer.querySelectorAll('input');
+      inputs.forEach(inp => {
+        const idx = Number(inp.dataset.slotIndex);
+        state.slots[idx].filled = inp.value.trim();
+      });
+
+      const allFilled = state.slots.every(s => !s.isBlank || s.filled !== '');
+      if (!allFilled) {
+        if (isManualSubmit) {
+          elSlotsContainer.classList.add('animate-shake');
+          setTimeout(() => elSlotsContainer.classList.remove('animate-shake'), 350);
+        }
+        return;
+      }
+
+      const isCorrect = state.slots.every(s => s.filled === s.char);
+      if (isCorrect) {
+        handleCorrectAnswer();
+      } else if (isManualSubmit) {
+        elSlotsContainer.classList.add('animate-shake');
+        setTimeout(() => elSlotsContainer.classList.remove('animate-shake'), 350);
+      }
+    }
+
+    /**
+     * 8. 정답 달성 및 다음 문제/단계 전환
+     */
+    function handleCorrectAnswer() {
+      state.isSolved = true;
+      const currentItem = state.queue[state.currentIndex];
+
+      renderSlots();
+      renderInteraction();
+
+      // 정답 단어를 음성으로 또박또박 읽어주기
+      speakWord(currentItem.word);
+      showToast(currentItem.word);
+
+      // 1.4초 후 다음 문제 또는 단계 완료 화면으로 이동
+      setTimeout(() => {
+        if (state.currentIndex < state.queue.length - 1) {
+          state.currentIndex++;
+          loadQuestion();
+        } else {
+          showStageComplete();
+        }
+      }, 1450);
+    }
+
+    function showStageComplete() {
+      elGameArea.classList.add('hidden');
+      elGameArea.classList.remove('flex');
+      elCompleteArea.classList.remove('hidden');
+      elCompleteArea.classList.add('flex');
+
+      const catNames = { fruit: '과일', veg: '채소', snack: '간식' };
+      document.getElementById('complete-title').textContent = `${catNames[state.category]} ${state.stage}단계 완료!`;
+
+      const nextBtn = document.getElementById('next-stage-btn');
+      if (state.stage < 10) {
+        nextBtn.textContent = `${state.stage + 1}단계로 →`;
+        nextBtn.classList.remove('hidden');
+      } else {
+        nextBtn.textContent = '1단계부터 다시하기';
+        nextBtn.classList.remove('hidden');
+      }
+    }
+
+    /**
+     * 9. 이벤트 리스너 바인딩
+     */
+    elCategoryBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        startStage(btn.dataset.cat, state.stage);
+      });
+    });
+
+    elStageSelect.addEventListener('change', (e) => {
+      startStage(state.category, Number(e.target.value));
+    });
+
+    elSpeakBtn.addEventListener('click', () => {
+      const currentItem = state.queue[state.currentIndex];
+      if (currentItem) speakWord(currentItem.word);
+    });
+
+    document.getElementById('retry-stage-btn').addEventListener('click', () => {
+      startStage(state.category, state.stage);
+    });
+
+    document.getElementById('next-stage-btn').addEventListener('click', () => {
+      const nextStage = state.stage < 10 ? state.stage + 1 : 1;
+      startStage(state.category, nextStage);
+    });
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      startStage('fruit', 1);
+    });
+  </script>
+</body>
+</html>
